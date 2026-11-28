@@ -10,7 +10,7 @@ function ringSVG(pct){
 }
 function renderClaudeHero(){
   const n=S.cps.length,avg=n?Math.round(S.cps.reduce((a,p)=>a+p.pct,0)/n):0;
-  $h('clTitle').innerHTML=n?`${n}つの作業が<br>進んでいます`:'進行中の作業は<br>ありません';
+  $h('clTitle').innerHTML=cpTitle();
   $h('clBig').innerHTML=ringSVG(avg)+`<div>${avg}<small>%</small></div>`;
 }
 const _rcl=renderCPList;renderCPList=function(){_rcl();renderClaudeHero();};

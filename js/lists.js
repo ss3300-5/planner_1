@@ -48,31 +48,45 @@ function saveMemo(e){S.memo=document.getElementById('memoText').value;save();con
 function renderCPList(){
   const el=document.getElementById('claude-cp-list');
   if(!S.cps.length){el.innerHTML='<div class="empty" style="margin-bottom:8px">プロジェクトなし</div>';return;}
-  el.innerHTML=S.cps.map(p=>`<div class="cp-item">
-    <div class="cp-top"><div class="cp-name">${p.name}</div><div class="cp-pct-lbl">${p.pct}%</div></div>
+  el.innerHTML=S.cps.map(p=>{const its=p.items||[];return `<div class="cp-item">
+    <div class="cp-top"><div class="cp-name">${esc(p.name)}${p.pct>=100?'<span class="cp-done">完了</span>':''}</div><div class="cp-pct-lbl">${p.pct}%</div></div>
     <div class="cp-track"><div class="cp-fill" style="width:${p.pct}%"></div></div>
-    ${p.note?`<div class="cp-note">${p.note}</div>`:''}
+    ${p.note?`<div class="cp-note">${esc(p.note)}</div>`:''}
+    ${its.length?`<ul class="cp-items">${its.map(i=>`<li class="${i.done?'done':''}"><i class="cb${i.done?' on':''}" onclick="cpToggle('${p.id}','${i.id}')">${i.done?'<svg class="i"><use href="#ck"/></svg>':''}</i><span>${esc(i.text)}</span><button class="x" onclick="cpItemDel('${p.id}','${i.id}')" aria-label="削除">×</button></li>`).join('')}</ul>`:''}
+    <div class="cp-add"><input class="finput" id="cpi-${p.id}" placeholder="${its.length?'項目を追加':'項目を追加すると進捗が自動計算に'}" onkeydown="if(event.key==='Enter')cpItemAdd('${p.id}')"><button onclick="cpItemAdd('${p.id}')" aria-label="追加">＋</button></div>
+    <div class="cp-meta"><span>${its.length?`${its.filter(i=>i.done).length} / ${its.length} 完了（自動計算）`:'手入力の進捗'}</span><span>${cpUpdLabel(p)}</span></div>
     <div class="cp-btns"><button class="cp-btn cp-edit" onclick="openEditCP('${p.id}')">編集</button><button class="cp-btn cp-del" onclick="deleteCP('${p.id}')">削除</button></div>
-  </div>`).join('');
+  </div>`;}).join('');
 }
+function cpAfter(){save();renderCPList();if(curPage==='home')renderHome();}
+function cpToggle(id,iid){cpToggleItem(id,iid);cpAfter();}
+function cpItemDel(id,iid){cpDelItem(id,iid);cpAfter();}
+function cpItemAdd(id){const el=document.getElementById('cpi-'+id);if(el&&cpAddItem(id,el.value)){cpAfter();const n=document.getElementById('cpi-'+id);if(n)n.focus();}}
+function cpFormReset(){
+  editCPId=null;
+  document.getElementById('cpName').value='';document.getElementById('cpPct').value=0;document.getElementById('cpPctLbl').textContent='0';document.getElementById('cpNote').value='';
+  document.getElementById('cpPct').disabled=false;document.getElementById('cpAutoNote').style.display='none';
+  document.getElementById('cpModalTitle').textContent='プロジェクトを追加';
+}
+function openNewCP(){cpFormReset();openModal('cpAddModal');}
 function saveCP(){
   const name=document.getElementById('cpName').value.trim();if(!name){alert('名前を入力してください');return;}
   const pct=Math.max(0,Math.min(100,parseInt(document.getElementById('cpPct').value)||0));
   const note=document.getElementById('cpNote').value.trim();
-  if(editCPId){const p=S.cps.find(p=>p.id===editCPId);if(p){p.name=name;p.pct=pct;p.note=note;}editCPId=null;}
-  else S.cps.push({id:gid(),name,pct,note});
-  document.getElementById('cpName').value='';document.getElementById('cpPct').value=0;document.getElementById('cpPctLbl').textContent='0';document.getElementById('cpNote').value='';
-  document.getElementById('cpModalTitle').textContent='プロジェクトを追加';
+  if(editCPId){const p=S.cps.find(p=>p.id===editCPId);if(p){p.name=name;p.note=note;if(!cpAuto(p))p.pct=pct;cpTouch(p);}}
+  else S.cps.push({id:gid(),name,pct,note,items:[],updated:new Date().toISOString()});
+  cpFormReset();
   save();closeModal('cpAddModal');renderCPList();if(curPage==='home')renderHome();
 }
 function openEditCP(id){
   const p=S.cps.find(p=>p.id===id);if(!p)return;
-  editCPId=id;
+  cpFormReset();editCPId=id;
   document.getElementById('cpModalTitle').textContent='プロジェクトを編集';
   document.getElementById('cpName').value=p.name;
   document.getElementById('cpPct').value=p.pct;
   document.getElementById('cpPctLbl').textContent=p.pct;
   document.getElementById('cpNote').value=p.note||'';
+  const auto=cpAuto(p);document.getElementById('cpPct').disabled=auto;document.getElementById('cpAutoNote').style.display=auto?'block':'none';
   openModal('cpAddModal');
 }
 function deleteCP(id){S.cps=S.cps.filter(p=>p.id!==id);save();renderCPList();if(curPage==='home')renderHome();}
@@ -84,6 +98,7 @@ function renderTokens(){
   document.getElementById('api-val').innerHTML=`${(t.apiUsed||0).toLocaleString()}<span>/ ${(t.apiMax||0).toLocaleString()}</span>`;
   document.getElementById('token-bar').style.width=t.max?Math.min(100,t.used/t.max*100)+'%':'0%';
   document.getElementById('api-bar').style.width=t.apiMax?Math.min(100,t.apiUsed/t.apiMax*100)+'%':'0%';
+  const tr=document.getElementById('usageTrend');if(tr)tr.innerHTML=usageTrendHTML();
   // tap to edit
   document.querySelectorAll('.token-card').forEach(c=>c.onclick=()=>{
     document.getElementById('tokenInput').value=t.used||'';
@@ -98,5 +113,5 @@ function saveToken(){
   S.tokens.apiUsed=parseInt(document.getElementById('apiInput').value)||0;
   S.tokens.max=parseInt(document.getElementById('tokenMax').value)||500000;
   S.tokens.apiMax=parseInt(document.getElementById('apiMax').value)||1000;
-  save();closeModal('tokenModal');renderTokens();
+  recordUsage();save();closeModal('tokenModal');renderTokens();
 }

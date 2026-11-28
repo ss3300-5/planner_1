@@ -54,7 +54,7 @@ function nowNext(){
   return[cur,nx];
 }
 const todoLi=(t,del)=>{const d=dueInfo(t);return `<li class="${t.done?'done':''}"><i class="cb${t.done?' on':''}" onclick="togTodo('${t.id}')">${t.done?'<svg class="i"><use href="#ck"/></svg>':''}</i><span>${esc(t.text)}</span>${(t.due||del)?`<label class="due ${d.cls}">${d.label}<input type="date" value="${t.due||''}" onchange="setDue('${t.id}',this.value)"></label>`:''}${del?`<button class="x" onclick="delTodo('${t.id}')">×</button>`:''}</li>`;};
-const cpRows=edit=>S.cps.map(p=>`<div class="pj"><div><b>${esc(p.name)}</b><span class="n">${p.pct}%</span>${edit?`<button class="x" onclick="cpDel('${p.id}')">×</button>`:''}</div><div class="bar"><i style="width:${p.pct}%"></i></div>${p.note?`<small>${esc(p.note)}</small>`:''}</div>`).join('')||'<p class="mute">進捗はありません</p>';
+const cpRows=edit=>S.cps.map(p=>{const its=p.items||[];return `<div class="pj"><div><b>${esc(p.name)}${p.pct>=100?'<span class="cp-done">完了</span>':''}</b><span class="n">${p.pct}%</span>${edit?`<a class="lnk" onclick="cpDlg('${p.id}')">編集</a><button class="x" onclick="cpDel('${p.id}')">×</button>`:''}</div><div class="bar"><i style="width:${p.pct}%"></i></div>${p.note?`<small>${esc(p.note)}</small>`:''}${edit?`${its.length?`<ul class="cp-items">${its.map(i=>`<li class="${i.done?'done':''}"><i class="cb${i.done?' on':''}" onclick="cpToggle('${p.id}','${i.id}')">${i.done?'<svg class="i"><use href="#ck"/></svg>':''}</i><span>${esc(i.text)}</span><button class="x" onclick="cpItemDel('${p.id}','${i.id}')">×</button></li>`).join('')}</ul>`:''}<div class="cp-add"><input class="finput" id="cpi-${p.id}" placeholder="${its.length?'項目を追加':'項目を追加すると進捗が自動計算に'}" onkeydown="if(event.key==='Enter')cpItemAdd('${p.id}')"><button onclick="cpItemAdd('${p.id}')">＋</button></div><div class="cp-meta"><span>${its.length?`${its.filter(i=>i.done).length} / ${its.length} 完了（自動計算）`:'手入力の進捗'}</span><span>${cpUpdLabel(p)}</span></div>`:''}</div>`;}).join('')||'<p class="mute">進捗はありません</p>';
 function usageHTML(){const t=S.tokens||(S.tokens={used:0,max:500000,apiUsed:0,apiMax:1000});return `<div class="use"><p>トークン使用状況<span><b>${t.used.toLocaleString()}</b> / ${t.max.toLocaleString()}</span></p><p>API使用量<span><b>${t.apiUsed.toLocaleString()}</b> / ${t.apiMax.toLocaleString()}</span></p></div>`;}
 
 /* 期限つきTODOをカレンダーに表示（設定した日に出る） */
@@ -101,7 +101,7 @@ function renderDash(){
   </div>
   <section class="pn a wk"><h3>今週<span>${wsd.getMonth()+1}/${wsd.getDate()} – ${wed.getMonth()+1}/${wed.getDate()}</span></h3>${dashWeek()}</section></div>
   <div class="R">
-    <section class="pn b cl" onclick="showPage('claude')"><h3>Claudeの進捗状況</h3><div class="ring">${ringSVG(avgPct(),true)}<p>${S.cps.length?`${S.cps.length}つの作業が<br>進んでいます`:'進行中の作業は<br>ありません'}<small>全体の進捗</small></p></div>${S.cps.slice(0,2).map(p=>`<div class="pj"><div><b>${esc(p.name)}</b><span class="n">${p.pct}%</span></div><div class="bar"><i style="width:${p.pct}%"></i></div>${p.note?`<small>${esc(p.note)}</small>`:''}</div>`).join('')}${usageHTML()}</section>
+    <section class="pn b cl" onclick="showPage('claude')"><h3>Claudeの進捗状況</h3><div class="ring">${ringSVG(avgPct(),true)}<p>${cpTitle()}<small>全体の進捗</small></p></div>${S.cps.slice(0,2).map(p=>`<div class="pj"><div><b>${esc(p.name)}</b><span class="n">${p.pct}%</span></div><div class="bar"><i style="width:${p.pct}%"></i></div>${p.note?`<small>${esc(p.note)}</small>`:''}</div>`).join('')}${usageHTML()}</section>
     <section class="pn b td"><h3>TODO<span>${open.length}件</span></h3><ul class="tdl">${sortTodos(S.todos).slice(0,5).map(t=>todoLi(t,false)).join('')||'<li><span class="mute">タスクなし</span></li>'}</ul><div class="add" onclick="newItem('todo')"><svg class="i"><use href="#pl"/></svg>タスクを追加</div></section>
     <section class="memo" onclick="showPage('todo')"><h3>メモ</h3><p>${esc(S.memo||'').replace(/\n/g,'<br>')||'<span class="mute">メモはありません</span>'}</p></section>
   </div></div>`;
@@ -213,18 +213,36 @@ function delTodo(id){S.todos=S.todos.filter(x=>x.id!==id);save();showPage();}
 function saveMemo(b){S.memo=$('memoText').value;save();b.textContent='保存しました';setTimeout(()=>b.textContent='保存',1200);}
 
 
-/* Claude進捗 */
+/* Claude進捗（チェックリストから進捗を自動計算／使用量の推移） */
+function cpAfter(){save();showPage();}
+function cpToggle(id,iid){cpToggleItem(id,iid);cpAfter();}
+function cpItemDel(id,iid){cpDelItem(id,iid);cpAfter();}
+function cpItemAdd(id){const el=$('cpi-'+id);if(el&&cpAddItem(id,el.value)){cpAfter();const n=$('cpi-'+id);if(n)n.focus();}}
 function renderClaude(){
   const open=S.todos.filter(t=>!t.done);
-  $('p-claude').innerHTML=`<div class="g2p"><section class="pn a"><h3>進捗<span><a onclick="cpDlg()">＋ 追加</a></span></h3><div class="ring">${ringSVG(avgPct(),true)}<p>${S.cps.length?`${S.cps.length}つの作業が<br>進んでいます`:'進行中の作業は<br>ありません'}<small>全体の進捗</small></p></div>${cpRows(true)}</section>
-  <div class="col"><section class="pn b" onclick="tokEdit()"><h3>使用状況</h3>${usageHTML()}<p class="mute" style="margin-top:8px">クリックして数値を更新できます</p></section>
+  $('p-claude').innerHTML=`<div class="g2p"><section class="pn a"><h3>進捗<span><a onclick="cpDlg()">＋ 追加</a></span></h3><div class="ring">${ringSVG(avgPct(),true)}<p>${cpTitle()}<small>全体の進捗</small></p></div>${cpRows(true)}</section>
+  <div class="col"><section class="pn b"><h3>使用状況<span><a onclick="tokEdit()">更新する</a></span></h3>${usageHTML()}${usageTrendHTML()}</section>
   <section class="pn b" onclick="showPage('todo')"><h3>TODO<span>${open.length}件</span></h3><ul class="tdl">${sortTodos(S.todos).filter(t=>!t.done).slice(0,5).map(t=>todoLi(t,false)).join('')||'<li><span class="mute">タスクなし</span></li>'}</ul></section></div></div>`;
 }
-function tokEdit(){const t=S.tokens,g=(m,v)=>{const r=prompt(m,v);return r===null?v:(parseInt(r)||0);};t.used=g('トークン使用数',t.used);t.max=g('トークン上限',t.max);t.apiUsed=g('APIリクエスト数',t.apiUsed);t.apiMax=g('APIリクエスト上限',t.apiMax);save();renderClaude();}
-function cpDlg(){dlg('プロジェクトを追加',`<div class="fg"><label>プロジェクト名</label><input class="finput" id="cName"></div><div class="fg"><label>進捗 <span id="cPl">0</span>%</label><input type="range" id="cPct" min="0" max="100" value="0" style="width:100%" oninput="$('cPl').textContent=this.value"></div><div class="fg"><label>メモ</label><input class="finput" id="cNote"></div><div class="btn-row"><button class="btn btn-ghost" onclick="closeModal('dlg')">キャンセル</button><button class="btn btn-prim" onclick="cpSave()">保存</button></div>`);}
-function cpSave(){const n=$('cName').value.trim();if(!n)return;S.cps.push({id:gid(),name:n,pct:+$('cPct').value,note:$('cNote').value.trim()});save();closeModal('dlg');showPage();}
+function tokEdit(){
+  const t=S.tokens;
+  dlg('使用量を更新',`<div class="two"><div class="fg"><label>トークン使用数（今月）</label><input class="finput" id="tkU" type="number" value="${t.used||''}"></div><div class="fg"><label>トークン上限</label><input class="finput" id="tkM" type="number" value="${t.max||''}"></div></div>
+  <div class="two"><div class="fg"><label>APIリクエスト数（今月）</label><input class="finput" id="tkA" type="number" value="${t.apiUsed||''}"></div><div class="fg"><label>APIリクエスト上限</label><input class="finput" id="tkAM" type="number" value="${t.apiMax||''}"></div></div>
+  <p class="mute">保存すると今日の分として記録され、1日ごとの増え方と月末の見込みに反映されます。</p>
+  <div class="btn-row"><button class="btn btn-ghost" onclick="closeModal('dlg')">キャンセル</button><button class="btn btn-prim" onclick="tokSave()">保存</button></div>`);
+}
+function tokSave(){const t=S.tokens;t.used=parseInt($('tkU').value)||0;t.max=parseInt($('tkM').value)||500000;t.apiUsed=parseInt($('tkA').value)||0;t.apiMax=parseInt($('tkAM').value)||1000;recordUsage();save();closeModal('dlg');showPage();}
+function cpDlg(id){
+  const p=id?S.cps.find(x=>x.id===id):null,auto=p&&cpAuto(p);
+  dlg(p?'プロジェクトを編集':'プロジェクトを追加',`<div class="fg"><label>プロジェクト名</label><input class="finput" id="cName" value="${p?esc(p.name):''}"></div><div class="fg"><label>進捗 <span id="cPl">${p?p.pct:0}</span>%</label><input type="range" id="cPct" min="0" max="100" value="${p?p.pct:0}" ${auto?'disabled':''} style="width:100%" oninput="$('cPl').textContent=this.value"></div>${auto?'<p class="mute" style="margin:-6px 0 10px">チェックリストがあるため、進捗は自動で計算されます。</p>':''}<div class="fg"><label>メモ</label><input class="finput" id="cNote" value="${p?esc(p.note||''):''}"></div><div class="btn-row"><button class="btn btn-ghost" onclick="closeModal('dlg')">キャンセル</button><button class="btn btn-prim" onclick="cpSave('${id||''}')">保存</button></div>`);
+}
+function cpSave(id){
+  const n=$('cName').value.trim();if(!n)return;const pct=+$('cPct').value,note=$('cNote').value.trim();
+  if(id){const p=S.cps.find(x=>x.id===id);if(p){p.name=n;p.note=note;if(!cpAuto(p))p.pct=pct;cpTouch(p);}}
+  else S.cps.push({id:gid(),name:n,pct,note,items:[],updated:new Date().toISOString()});
+  save();closeModal('dlg');showPage();
+}
 function cpDel(id){S.cps=S.cps.filter(p=>p.id!==id);save();showPage();}
-
 
 /* 通知・フォルダーの一覧 */
 function notifDlg(){
