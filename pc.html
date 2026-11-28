@@ -3,6 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#fbfdff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Planner">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="img/icon-192.png">
 <title>Planner</title>
 <script>(function(){try{var p=localStorage.getItem('plannerView');
 if(p==='pc')return;
@@ -23,6 +31,7 @@ if(p==='mobile'||(window.matchMedia&&!matchMedia('(min-width:900px)').matches))l
   <p class="grp">フォルダー</p>
   <ul class="nav fl" id="folders"></ul>
   <div class="side-b">
+    <a class="pwa-item" onclick="installApp()">アプリとしてインストール</a>
     <a onclick="openAuth()">アカウント／同期</a>
     <a onclick="exportData()">データを書き出す</a>
     <a onclick="importData()">データを読み込む</a>
@@ -75,7 +84,9 @@ if(p==='mobile'||(window.matchMedia&&!matchMedia('(min-width:900px)').matches))l
 <script src="js/storage.js"></script>
 <script src="js/core.js"></script>
 <script src="js/series.js"></script>
+<script src="js/claude.js"></script>
 <script src="js/account.js"></script>
 <script src="js/pc.js"></script>
+<script src="js/pwa.js"></script>
 </body>
 </html>

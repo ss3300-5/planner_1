@@ -7,6 +7,14 @@
 if(p==='pc'&&!m){location.replace('pc.html');return;}
 if(p==='mobile')return;
 if(!p&&!m&&window.matchMedia&&matchMedia('(min-width:1024px) and (pointer:fine)').matches)location.replace('pc.html');}catch(e){}})();</script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#fbfdff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Planner">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="img/icon-192.png">
 <title>Planner</title>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Cormorant+Garamond:ital,wght@1,600;1,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/mobile.css">
@@ -53,11 +61,12 @@ if(!p&&!m&&window.matchMedia&&matchMedia('(min-width:1024px) and (pointer:fine)'
 
   <div class="page" id="page-claude">
     <div class="clh"><div><h2 id="clTitle"></h2><p>全体の進捗</p></div><div class="big" id="clBig"></div></div>
-    <div class="pj"><div id="claude-cp-list"></div><button class="addp" onclick="openModal('cpAddModal')">＋ プロジェクトを追加</button></div>
+    <div class="pj"><div id="claude-cp-list"></div><button class="addp" onclick="openNewCP()">＋ プロジェクトを追加</button></div>
     <div class="use">
       <div class="token-card"><small>トークン使用状況</small><b id="token-val">—</b><div class="token-track"><div class="token-fill" id="token-bar"></div></div></div>
       <div class="token-card"><small>API使用量</small><b id="api-val">—</b><div class="token-track"><div class="token-fill" id="api-bar"></div></div></div>
     </div>
+    <div class="trend-wrap" id="usageTrend"></div>
     <section class="todo"><h3 class="sec">TODO</h3><div id="claude-todo-body"></div></section>
   </div>
 
@@ -88,6 +97,7 @@ if(!p&&!m&&window.matchMedia&&matchMedia('(min-width:1024px) and (pointer:fine)'
     <button class="hmenu-item" onclick="closeHMenu();openAddEvent()"><span class="hi-icon">➕</span>予定を追加</button>
     <button class="hmenu-item" onclick="openFolderModal();closeHMenu()"><span class="hi-icon">📁</span>フォルダー</button>
     <div class="hmenu-sep"></div>
+    <button class="hmenu-item pwa-item" onclick="closeHMenu();installApp()"><span class="hi-icon">📲</span>ホーム画面に追加</button>
     <button class="hmenu-item" onclick="closeHMenu();openAuth()"><span class="hi-icon">☁️</span>アカウント／同期</button>
     <button class="hmenu-item" onclick="closeHMenu();exportData()"><span class="hi-icon">⬇️</span>データを書き出す</button>
     <button class="hmenu-item" onclick="closeHMenu();importData()"><span class="hi-icon">⬆️</span>データを読み込む</button>
@@ -191,6 +201,7 @@ if(!p&&!m&&window.matchMedia&&matchMedia('(min-width:1024px) and (pointer:fine)'
     <div class="modal-body">
       <div class="fg"><label>プロジェクト名</label><input class="finput" id="cpName" placeholder="例：アプリ開発" type="text"></div>
       <div class="fg"><label>進捗 <span id="cpPctLbl">0</span>%</label><input type="range" id="cpPct" min="0" max="100" value="0" style="width:100%;accent-color:var(--c5)" oninput="document.getElementById('cpPctLbl').textContent=this.value"></div>
+      <p class="mute" id="cpAutoNote" style="display:none;margin:-6px 0 10px">チェックリストがあるため、進捗は自動で計算されます。</p>
       <div class="fg"><label>メモ</label><input class="finput" id="cpNote" placeholder="作業内容など" type="text"></div>
       <div class="btn-row">
         <button class="btn btn-ghost" onclick="closeModal('cpAddModal')">キャンセル</button>
@@ -254,6 +265,7 @@ if(!p&&!m&&window.matchMedia&&matchMedia('(min-width:1024px) and (pointer:fine)'
 <script src="js/storage.js"></script>
 <script src="js/core.js"></script>
 <script src="js/series.js"></script>
+<script src="js/claude.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/account.js"></script>
 <script src="js/calendar.js"></script>
@@ -261,5 +273,6 @@ if(!p&&!m&&window.matchMedia&&matchMedia('(min-width:1024px) and (pointer:fine)'
 <script src="js/lists.js"></script>
 <script src="js/home.js"></script>
 <script src="js/main.js"></script>
+<script src="js/pwa.js"></script>
 </body>
 </html>
